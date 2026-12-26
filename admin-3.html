@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BISHAL SOFA – Sofa manager</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#0b1f4d;font:15px/1.5 system-ui,sans-serif}
+header{background:#0b1f4d;color:#fff;padding:14px 16px;font-size:20px;font-weight:700}
+main{max-width:760px;margin:auto;padding:16px 16px 60px}
+input,select,textarea,button{font:inherit;border-radius:8px;border:1px solid #d5def2;padding:9px 12px;background:#fff;color:#0b1f4d;width:100%}
+button{cursor:pointer;width:auto}.p{background:#1565ff;border-color:#1565ff;color:#fff}
+label{display:block;margin:10px 0 4px;font-weight:600}.m{color:#4d5c80;font-size:13px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.g{grid-template-columns:1fr}}
+.c{background:#f2f6ff;border-radius:12px;padding:10px;margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.c img{width:80px;height:64px;object-fit:cover;border-radius:8px}.c div{flex:1;min-width:140px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#prev img{width:70px;height:56px;object-fit:cover;border-radius:6px;margin:4px 4px 0 0}
+</style></head><body>
+<header>BISHAL SOFA · Sofa manager</header>
+<main>
+<details id="cn" open><summary><b>Connect to your shop (one time)</b></summary>
+<p class="m">Paste your GitHub token below and press Enter. It stays in this browser only; never share it.</p>
+<label>Token</label><input id="tk" type="password" autocomplete="off">
+<details><summary class="m">Advanced</summary><label>Repository</label><input id="rp"><label>Branch</label><input id="br"></details></details>
+<p class="m">Once connected, add a photo and details and tap Add sofa. The photo is saved in your repository and the shop updates in 1 to 2 minutes.</p>
+<h2 id="ft">Add a sofa</h2>
+<label>Photos (up to 4, first one is the main photo)</label><input type="file" id="ph" accept="image/*" multiple><div id="prev"></div>
+<label>Sofa name</label><input id="n">
+<div class="g"><div><label>Price (₹)</label><input id="p" type="number" inputmode="numeric"></div><div><label>Original price (₹, optional)</label><input id="mrp" type="number" inputmode="numeric"></div></div>
+<label>Description</label><textarea id="d" rows="3"></textarea>
+<div class="g"><div><label>Type</label><select id="t"><option>Living Room</option><option>Sectional</option><option>Recliner</option><option>Custom</option></select></div>
+<div><label>Availability</label><select id="av"><option>In stock</option><option>Out of stock</option><option>Made to order</option></select></div></div>
+<div class="g"><div><label>Size</label><input id="sz" placeholder="e.g. 3 seater, 84 x 36 inch"></div><div><label>Delivery time</label><input id="dl" placeholder="e.g. 7 to 10 days"></div></div>
+<label>Colours (separate with commas)</label><input id="col" placeholder="Beige, Grey, Brown">
+<label>Fabrics (separate with commas)</label><input id="fb" placeholder="Velvet, Linen">
+<div class="row"><button class="p" id="save">Add sofa</button><button id="clr">Clear form</button></div><p id="msg" class="m" role="status"></p>
+<h2>Your sofas (<span id="cnt">0</span>)</h2><div id="list"></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const K=['n','p','mrp','d','t','av','sz','dl','col','fb'];let S=[],edit=null,imgs=[];const ST={};
+try{S=JSON.parse(localStorage.bsa)||[]}catch(e){}
+const msg=t=>$('msg').textContent=t;
+function store(){try{localStorage.bsa=JSON.stringify(S);return true}catch(e){msg('Browser storage is full. Download sofas.json, then remove some sofas.');return false}}
+async function shrink(f){const b=await createImageBitmap(f),k=Math.min(1,800/b.width),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)}
+$('ph').onchange=async e=>{try{imgs=[];for(const f of [...e.target.files].slice(0,4))imgs.push(await shrink(f));$('prev').innerHTML=imgs.map(u=>`<img src="${u}" alt="">`).join('')}catch(x){msg('A photo could not be read. Use JPG or PNG.')}};
+function clear(){edit=null;imgs=[];K.forEach(k=>{const e=$(k);e.value=e.tagName=='SELECT'?e.options[0].value:''});$('ph').value='';$('prev').innerHTML='';$('save').textContent='Add sofa';$('ft').textContent='Add a sofa'}
+function draw(){$('cnt').textContent=S.length;$('list').innerHTML=S.map((s,i)=>`<div class="c"><img src="${esc(s.img)}" alt=""><div><b>${esc(s.n)}</b><br>₹${esc(s.p)} · ${esc(s.av)}<br><b>${esc(ST[s.id]||'')}</b></div><button data-e="${i}">Edit</button><button data-r="${i}">Remove</button></div>`).join('')||'<p class="m">No sofas yet.</p>'}
+$('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r!=null){if(confirm('Remove this sofa?')){S.splice(+b.dataset.r,1);store();draw();queue()}return}
+const i=+b.dataset.e,s=S[i];edit=i;K.forEach(k=>$(k).value=s[k]||'');imgs=[s.img,...(s.imgs||[])];$('prev').innerHTML=imgs.map(u=>`<img src="${esc(u)}" alt="">`).join('');$('save').textContent='Update sofa';$('ft').textContent='Edit sofa';scrollTo(0,0);msg('Choose new photos only if you want to replace the current ones.')};
+$('save').onclick=()=>{const o={};K.forEach(k=>o[k]=$(k).value.trim());
+if(!o.n||!(+o.p>0)||!imgs.length){msg('Add at least one photo, a name and a price.');return}
+let id=edit!=null?S[edit].id:Math.floor(Date.now()/1000);while(edit==null&&S.some(s=>s.id==id))id++;
+const x={id,...o,p:+o.p,mrp:+o.mrp||0,img:imgs[0],imgs:imgs.slice(1)},old=S.slice();
+if(edit!=null)S[edit]=x;else S.push(x);
+if(!store()){S=old;return}msg(edit!=null?'Sofa updated.':'Sofa added.');clear();draw();queue()};
+$('clr').onclick=()=>{clear();msg('')};
+const GH=()=>{try{return JSON.parse(localStorage.bsgh)||{}}catch(e){return{}}};
+$('cn').open=!GH().tk;
+{const g=GH();$('rp').value=g.repo||'ad7655824-svg/BISHAL-SOFA-';$('br').value=g.br||'main';$('tk').value=g.tk||''}
+const connect=()=>{const repo=$('rp').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!$('tk').value.trim()){msg('Enter the repository as owner/name and paste your token.');return}
+try{localStorage.bsgh=JSON.stringify({repo,br:$('br').value.trim()||'main',tk:$('tk').value.trim()});msg('Connected. Now add a sofa and it will go to your shop.');$('cn').open=false;S.length?queue():pull()}catch(e){msg('Could not save the connection.')}};
+const get=(raw)=>{const g=GH();return fetch('https://api.github.com/repos/'+g.repo+'/contents/sofas.json?ref='+encodeURIComponent(g.br),{cache:'no-store',headers:{Authorization:'Bearer '+g.tk,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'}})};
+async function put(path,b64,note){const g=GH(),u='https://api.github.com/repos/'+g.repo+'/contents/'+path,hd={Authorization:'Bearer '+g.tk,Accept:'application/vnd.github+json'};let sha;
+const r=await fetch(u+'?ref='+encodeURIComponent(g.br),{cache:'no-store',headers:hd});if(r.ok)sha=(await r.json()).sha;else if(r.status!=404)throw new Error(r.status);
+const w=await fetch(u,{method:'PUT',headers:hd,body:JSON.stringify({message:note,content:b64,branch:g.br,sha})});if(!w.ok)throw new Error(w.status)}
+async function publish(){const g=GH();if(!g.tk||!g.repo){msg('Saved here. Connect to your shop to publish it.');return}
+msg('Publishing…');try{
+for(const s of S){const all=[s.img,...(s.imgs||[])];let ch=false;for(let i=0;i<all.length;i++)if(String(all[i]).startsWith('data:')){const p='images/'+s.id+'-'+i+'-'+Date.now().toString(36)+'.jpg';await put(p,all[i].split(',')[1],'Add sofa photo');all[i]=p;ch=true}
+if(ch){s.img=all[0];s.imgs=all.slice(1);store()}}
+draw();const by=new TextEncoder().encode(JSON.stringify(S));let bin='';for(let i=0;i<by.length;i+=8192)bin+=String.fromCharCode(...by.subarray(i,i+8192));
+await put('sofas.json',btoa(bin),'Update sofas');msg('Published to GitHub. Checking that it is live on the site…');verify()}catch(e){store();S.forEach(s=>ST[s.id]='✗ Unsuccessful: not published');draw();msg('Unsuccessful. Could not publish ('+e.message+'). Check the token, repository and branch. Your sofas are saved here.')}}
+let ck=0;const LIVE='\u2713 Successful: live on the site',WAIT='\u23f3 Waiting for the site to update\u2026';
+async function verify(){const my=++ck;if(!GH().tk)return;S.forEach(s=>ST[s.id]=WAIT);draw();
+for(let t=0;t<18;t++){await new Promise(r=>setTimeout(r,t?10000:3000));if(my!=ck)return;
+let live=null;try{const r=await fetch('sofas.json?v='+Date.now(),{cache:'no-store'});if(r.ok)live=await r.json()}catch(e){}
+let all=true;for(const s of S){let ok=false;const l=Array.isArray(live)&&live.find(x=>x.id==s.id);
+if(l&&K.every(k=>String(l[k]==null?'':l[k])==String(s[k]==null?'':s[k]))&&l.img==s.img&&JSON.stringify(l.imgs||[])==JSON.stringify(s.imgs||[])){ok=true;
+for(const u of [s.img,...(s.imgs||[])]){try{const r=await fetch(u+'?v='+Date.now(),{cache:'no-store'});if(!r.ok||!(r.headers.get('content-type')||'').startsWith('image'))ok=false}catch(e){ok=false}}}
+ST[s.id]=ok?LIVE:WAIT;if(!ok)all=false}
+if(my!=ck)return;draw();if(all&&Array.isArray(live)&&live.length==S.length){msg('Successful. Your sofas are live on the site.');return}}
+if(my==ck){S.forEach(s=>{if(ST[s.id]!=LIVE)ST[s.id]='\u2717 Unsuccessful: not on the site yet'});draw();msg('Unsuccessful. The site did not update within 3 minutes. Check Actions in GitHub, then edit any sofa and save to try again.')}}
+let q=Promise.resolve();const queue=()=>q=q.then(publish);
+const hk=()=>{if($('tk').value.trim())connect()};
+$('tk').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();hk()}});$('tk').addEventListener('change',hk);
+const pull=async()=>{if(!GH().tk){msg('Connect to your shop first.');return}try{const r=await get(1);if(r.status==404){msg('Connected. Add your first sofa below.');return}if(!r.ok)throw new Error(r.status);const a=await r.json();S=a.filter(s=>s&&s.id&&s.n&&s.img);store();draw();msg('Loaded '+S.length+' sofas from the shop.')}catch(e){msg('Could not load ('+e.message+'). If this is your first sofa, just add one.')}};
+if(!S.length&&GH().tk)pull();if(GH().tk&&S.some(s=>String(s.img).startsWith('data:')))queue();else if(GH().tk&&S.length)verify();
+draw();
+</script></body></html>
