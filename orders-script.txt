@@ -1,0 +1,36 @@
+function doPost(e) {
+  var p = e.parameter;
+  var clean = function (v) {
+    v = String(v || '').substring(0, 500);
+    return /^[=+\-@]/.test(v) ? "'" + v : v;
+  };
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (p.utr) {
+    var pay = ss.getSheetByName('Payments') || ss.insertSheet('Payments');
+    if (pay.getLastRow() === 0) pay.appendRow(['Date and time', 'Order ID', 'Name', 'Mobile', 'Amount', 'UPI transaction ID']);
+    var pr = pay.getLastRow() + 1;
+    pay.getRange(pr, 4).setNumberFormat('@');
+    pay.getRange(pr, 6).setNumberFormat('@');
+    pay.getRange(pr, 1, 1, 6).setValues([[new Date(), clean(p.id), clean(p.n), clean(p.m), clean(p.t), clean(p.utr)]]);
+    MailApp.sendEmail('ad7655824@gmail.com', 'Payment reported for order ' + clean(p.id),
+      'Order: ' + clean(p.id) + '\nName: ' + clean(p.n) + '\nMobile: ' + clean(p.m) +
+      '\nAmount: ' + clean(p.t) + '\nUPI transaction ID: ' + clean(p.utr) +
+      '\n\nCheck your UPI app or bank to confirm the money arrived.');
+    return ContentService.createTextOutput('ok');
+  }
+  var s = ss.getSheetByName('Orders') || ss.insertSheet('Orders');
+  if (s.getLastRow() === 0) {
+    s.appendRow(['Date and time', 'Order ID', 'Name', 'Mobile', 'Address', 'Items', 'Total', 'Payment']);
+  }
+  var r = s.getLastRow() + 1;
+  s.getRange(r, 4).setNumberFormat('@');
+  s.getRange(r, 1, 1, 8).setValues([[new Date(), clean(p.id), clean(p.n), clean(p.m), clean(p.a), clean(p.i), clean(p.t), clean(p.pay)]]);
+  MailApp.sendEmail(
+    'ad7655824@gmail.com',
+    'New BISHAL SOFA order ' + clean(p.id) + ' - ' + clean(p.t),
+    'Order: ' + clean(p.id) + '\nName: ' + clean(p.n) + '\nMobile: ' + clean(p.m) +
+    '\nAddress: ' + clean(p.a) + '\nItems: ' + clean(p.i) + '\nTotal: ' + clean(p.t) +
+    '\nPayment: ' + clean(p.pay)
+  );
+  return ContentService.createTextOutput('ok');
+}
