@@ -1,0 +1,105 @@
+// BISHAL SOFA order sheet. Paste this whole file into Apps Script (replace everything).
+var OWNER_EMAIL = 'ad7655824@gmail.com';
+var HEAD = ['Date and time', 'Order ID', 'Name', 'Mobile', 'Address', 'Items', 'Total', 'Payment method',
+            'UPI transaction ID', 'Payment status', 'Order status', 'Delivered on'];
+var STAGES = ['Order confirmed', 'Processing', 'Shipped', 'Out for delivery', 'Delivered'];
+var PAYS = ['Awaiting payment', 'Reported, please check', 'Received', 'Pay on delivery'];
+
+function clean_(v) {
+  v = String(v == null ? '' : v).substring(0, 500);
+  return /^[=+\-@]/.test(v) ? "'" + v : v;
+}
+function rules_(s) {
+  s.getRange('K2:K2000').setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(STAGES, true).build());
+  s.getRange('J2:J2000').setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(PAYS, true).build());
+}
+function sheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var s = ss.getSheetByName('Orders') || ss.insertSheet('Orders');
+  if (s.getLastRow() === 0) {
+    s.appendRow(HEAD);
+    s.getRange('D:D').setNumberFormat('@');
+    s.getRange('I:I').setNumberFormat('@');
+    s.setFrozenRows(1);
+    rules_(s);
+  }
+  return s;
+}
+function find_(s, id) {
+  var v = s.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (String(v[i][1]) === String(id)) return i + 1;
+  return 0;
+}
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Customers place orders and report payments here.
+function doPost(e) {
+  var p = e.parameter, lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var s = sheet_(), id = clean_(p.id), row = find_(s, id);
+    if (p.utr) {
+      if (!row || String(s.getRange(row, 4).getValue()) !== String(p.m)) return out_({ok: false});
+      s.getRange(row, 9).setValue(clean_(p.utr));
+      s.getRange(row, 10).setValue('Reported, please check');
+      MailApp.sendEmail(OWNER_EMAIL, 'Payment reported for order ' + id,
+        'Order: ' + id + '\nName: ' + clean_(p.n) + '\nMobile: ' + clean_(p.m) + '\nAmount: ' + clean_(p.t) +
+        '\nUPI transaction ID: ' + clean_(p.utr) +
+        '\n\nCheck your UPI app, then set Payment status to "Received" in the order sheet.');
+      return out_({ok: true});
+    }
+    if (row) return out_({ok: true, duplicate: true});
+    var cod = /cash/i.test(String(p.pay));
+    s.appendRow([new Date(), id, clean_(p.n), '', clean_(p.a), clean_(p.i), clean_(p.t),
+                 clean_(p.pay), '', cod ? 'Pay on delivery' : 'Awaiting payment', STAGES[0], '']);
+    s.getRange(s.getLastRow(), 4).setNumberFormat('@').setValue(String(p.m || '').substring(0, 15));
+    MailApp.sendEmail(OWNER_EMAIL, 'New BISHAL SOFA order ' + id + ' - ' + clean_(p.t),
+      'Order: ' + id + '\nName: ' + clean_(p.n) + '\nMobile: ' + clean_(p.m) + '\nAddress: ' + clean_(p.a) +
+      '\nItems: ' + clean_(p.i) + '\nTotal: ' + clean_(p.t) + '\nPayment: ' + clean_(p.pay));
+    return out_({ok: true});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Customers check their own order (order ID and mobile must match).
+function doGet(e) {
+  var p = e.parameter;
+  if (p.action !== 'status') return out_({error: 'Unknown action'});
+  var s = sheet_(), row = find_(s, p.id);
+  if (!row) return out_({found: false});
+  var v = s.getRange(row, 1, 1, 12).getValues()[0];
+  if (String(v[3]) !== String(p.m)) return out_({found: false});
+  return out_({found: true, status: String(v[10]), utr: String(v[8]), pay: String(v[9])});
+}
+
+// When you choose "Delivered" in the Order status column, the date is filled in.
+function onEdit(e) {
+  var r = e.range, s = r.getSheet();
+  if (s.getName() !== 'Orders' || r.getRow() < 2 || r.getColumn() !== 11) return;
+  s.getRange(r.getRow(), 12).setValue(String(r.getValue()) === 'Delivered' ? new Date() : '');
+}
+
+// Menu: BISHAL SOFA > Mark selected order delivered.
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('BISHAL SOFA')
+    .addItem('Mark selected order delivered', 'markDelivered')
+    .addItem('Fix dropdowns', 'fixDropdowns')
+    .addToUi();
+}
+function markDelivered() {
+  var s = SpreadsheetApp.getActiveSheet(), row = s.getActiveRange().getRow();
+  if (s.getName() !== 'Orders' || row < 2) {
+    SpreadsheetApp.getUi().alert('Click on an order row in the Orders sheet first.');
+    return;
+  }
+  s.getRange(row, 11).setValue('Delivered');
+  s.getRange(row, 12).setValue(new Date());
+}
+function fixDropdowns() {
+  rules_(sheet_());
+}
