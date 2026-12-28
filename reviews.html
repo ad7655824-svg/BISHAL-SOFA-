@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BISHAL SOFA – Reviews</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#0b1f4d;font:15px/1.5 system-ui,sans-serif}
+header{background:#0b1f4d;color:#fff;padding:14px 16px;font-size:20px;font-weight:700}
+main{max-width:760px;margin:auto;padding:16px 16px 60px}
+input,button{font:inherit;border-radius:8px;border:1px solid #d5def2;padding:9px 12px;background:#fff;color:#0b1f4d}
+button{cursor:pointer}.p{background:#1565ff;border-color:#1565ff;color:#fff}
+.m{color:#4d5c80;font-size:13px}a{color:#1565ff}
+.c{background:#f2f6ff;border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.st{color:#f5a300;letter-spacing:1px}.ok{color:#0b7a43}.no{color:#b3261e}
+.chip{display:inline-block;background:#fff;border:1px solid #d5def2;border-radius:99px;padding:1px 9px;font-size:12px;margin:2px 4px 2px 0}
+</style></head><body>
+<header>BISHAL SOFA · Reviews</header>
+<main>
+<p><a href="admin.html">← Back to admin</a></p>
+<p class="m">New reviews arrive in your email. Tap the approve link in an email and the review is added below with an automatic score (a built-in rule check, not a person). The best reviews are shown first.</p>
+<h2>Waiting for approval (<span id="qn">0</span>)</h2>
+<label><input type="checkbox" id="best" checked style="width:auto"> Show only the best reviews</label>
+<div id="pq"></div>
+<p id="msg" class="m" role="status"></p>
+<h2>Shown on the shop</h2>
+<div id="pl"></div>
+</main>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const GH=()=>{try{return JSON.parse(localStorage.bsgh)||{}}catch(e){return{}}};
+const msg=t=>$('msg').textContent=t;
+let SOF={},Q=[],PUB=[];
+try{Q=JSON.parse(localStorage.bsq)||[]}catch(e){}
+const saveQ=()=>{try{localStorage.bsq=JSON.stringify(Q)}catch(e){}};
+const GOOD=['comfort','soft','quality','fabric','colour','color','cushion','deliver','size','service','sturdy','durable','finish','design','looks','value','price','seat','recommend','happy','love','perfect','excellent','packing','material'];
+const BAD=['fuck','shit','bitch','bastard','asshole','idiot','stupid'];
+function judge(o){let s=50;const why=[],c=o.c,low=c.toLowerCase();
+if(o.r>=4)s+=15;else if(o.r==3)s+=5;else{s-=10;why.push('Low rating')}
+if(c.length>=40&&c.length<=300){s+=15;why.push('Detailed')}else if(c.length<20){s-=20;why.push('Too short')}
+const hits=GOOD.filter(w=>low.includes(w)).length;s+=Math.min(16,hits*4);if(hits>=2)why.push('Talks about the sofa');
+if(/https?:|www\.|\.com|@/.test(low)){s-=40;why.push('Has a link or email')}
+if(/\d{6,}/.test(c.replace(/[\s-]/g,''))){s-=30;why.push('Has a phone number')}
+if(/(.)\1{3,}/.test(c)){s-=20;why.push('Repeated letters')}
+const L=c.replace(/[^A-Za-z]/g,'');if(L.length>12&&L.replace(/[^A-Z]/g,'').length/L.length>.7){s-=15;why.push('All capitals')}
+if(BAD.some(w=>low.includes(w))){s-=30;why.push('Bad language')}
+if(o.v){s+=10;why.push('Verified buyer')}
+s=Math.max(0,Math.min(100,s));return{score:s,why,verdict:s>=70?'Best':s>=50?'Okay':'Not recommended'}}
+const b64=t=>{const by=new TextEncoder().encode(t);let s='';for(let i=0;i<by.length;i+=8192)s+=String.fromCharCode(...by.subarray(i,i+8192));return btoa(s)};
+async function shrink(f){const b=await createImageBitmap(f),k=Math.min(1,800/b.width),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75)}
+async function put(path,content,note){const g=GH(),u='https://api.github.com/repos/'+g.repo+'/contents/'+path,hd={Authorization:'Bearer '+g.tk,Accept:'application/vnd.github+json'};let sha;
+const r=await fetch(u+'?ref='+encodeURIComponent(g.br),{cache:'no-store',headers:hd});if(r.ok)sha=(await r.json()).sha;else if(r.status!=404)throw new Error(r.status);
+const w=await fetch(u,{method:'PUT',headers:hd,body:JSON.stringify({message:note,content,branch:g.br,sha})});if(!w.ok)throw new Error(w.status)}
+async function readReviews(){const g=GH(),r=await fetch('https://api.github.com/repos/'+g.repo+'/contents/reviews.json?ref='+encodeURIComponent(g.br),{cache:'no-store',headers:{Authorization:'Bearer '+g.tk,Accept:'application/vnd.github.raw+json'}});if(r.status==404)return[];if(!r.ok)throw new Error(r.status);const a=await r.json();return Array.isArray(a)?a:[]}
+const sname=id=>SOF[id]||'sofa '+id;
+function drawQ(){const only=$('best').checked;const all=Q.map((o,i)=>({o,i,j:judge(o)})).sort((a,b)=>b.j.score-a.j.score);const show=only?all.filter(x=>x.j.score>=70):all;
+$('qn').textContent=Q.length;
+$('pq').innerHTML=(show.map(({o,i,j})=>`<div class="c"><span class="st">${'\u2605'.repeat(o.r)}</span> <b>${esc(o.n)}</b> <span class="m">· ${esc(sname(o.s))}</span><br>${esc(o.c)}${o.i?`<br><a href="${esc(o.i)}" target="_blank" rel="noopener"><img src="${esc(o.i)}" alt="Customer photo" style="width:110px;height:84px;object-fit:cover;border-radius:8px;margin:4px 0"></a> <span class="m">Customer's photo</span>`:''}<br><b class="${j.score>=70?'ok':j.score<50?'no':''}">${esc(j.verdict)} · ${j.score}/100</b><br>${j.why.map(w=>`<span class="chip">${esc(w)}</span>`).join('')}
+<div class="row"><label style="font-size:13px">Customer photo (optional) <input type="file" accept="image/*" data-f="${i}"></label></div>
+<div class="row"><button class="p" data-a="${i}">Approve and show on shop</button><button data-x="${i}">Dismiss</button></div></div>`).join(''))||'<p class="m">Nothing here yet.</p>';
+if(only&&all.length>show.length)$('pq').innerHTML+=`<p class="m">${all.length-show.length} lower-scored review(s) hidden. Untick "Show only the best reviews" to see them.</p>`}
+function drawP(){$('pl').innerHTML=PUB.slice().reverse().slice(0,50).map(r=>`<div class="c"><span class="st">${'\u2605'.repeat(+r.r||0)}</span> <b>${esc(r.n)}</b> <span class="m">· ${esc(sname(r.sofa))} · ${esc(r.d)}${r.v?' · Verified':''}${r.img?' · Photo':''}</span><br>${esc(r.c)}<div class="row"><button data-d="${esc(r.id)}">Remove</button></div></div>`).join('')||'<p class="m">No reviews are shown on the shop yet.</p>'}
+function intake(){const m=location.hash.match(/^#r=(.+)$/);if(!m)return;let o;
+try{o=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))))}catch(e){msg('This review link is not valid.');return}
+const n=String(o.n||'').replace(/[<>&"]/g,'').slice(0,40),c=String(o.c||'').replace(/[<>&"]/g,'').slice(0,400),r=Math.round(+o.r),s=+o.s;
+if(!s||n.length<2||c.length<10||!(r>=1&&r<=5)){msg('This review link is not valid.');return}
+history.replaceState(null,'',location.pathname);
+if(Q.some(x=>x.s==s&&x.n==n&&x.c==c)||PUB.some(x=>x.sofa==s&&x.n==n&&x.c==c)){msg('This review is already in your list.');return}
+const im=/^https:\/\/res\.cloudinary\.com\/[\w\-.\/%]+$/.test(String(o.i||''))?String(o.i):'';Q.push({s,n,r,c,v:!!o.v,i:im});saveQ();msg('New review added to your list.');drawQ()}
+async function approve(i,file){const o=Q[i];if(!GH().tk){msg('Open the admin page first and connect to your shop (paste your token and press Enter).');return}
+msg('Saving\u2026');try{const id='R'+Date.now().toString(36);let l=await readReviews();
+if(l.some(x=>x.sofa==o.s&&x.n==o.n&&x.c==o.c)){Q.splice(i,1);saveQ();PUB=l;drawQ();drawP();msg('This review is already shown on the shop.');return}
+const e={id,sofa:o.s,n:o.n,r:o.r,c:o.c,d:new Date().toISOString().slice(0,10),v:o.v};
+if(file){const p='images/reviews/'+id+'.jpg';await put(p,(await shrink(file)).split(',')[1],'Add review photo');e.img=p}else if(o.i)e.img=o.i
+l=[...l,e];await put('reviews.json',b64(JSON.stringify(l)),'Update reviews');PUB=l;Q.splice(i,1);saveQ();drawQ();drawP();msg('Approved. It shows on the shop in 1 to 2 minutes.')}catch(x){msg('Not saved ('+x.message+'). Check your connection and token.')}}
+$('pq').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.a!=null){const i=+b.dataset.a,f=document.querySelector('input[data-f="'+i+'"]');approve(i,f&&f.files[0])}
+if(b.dataset.x!=null){Q.splice(+b.dataset.x,1);saveQ();drawQ()}});
+$('pl').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!b.dataset.d)return;if(!GH().tk){msg('Connect first on the admin page.');return}
+msg('Saving\u2026');try{const l=(await readReviews()).filter(r=>r.id!=b.dataset.d);await put('reviews.json',b64(JSON.stringify(l)),'Update reviews');PUB=l;drawP();msg('Review removed.')}catch(x){msg('Not saved ('+x.message+').')}});
+$('best').addEventListener('change',drawQ);
+addEventListener('hashchange',intake);
+(async()=>{try{const a=await (await fetch('sofas.json?v='+Date.now(),{cache:'no-store'})).json();a.forEach(s=>SOF[s.id]=s.n)}catch(e){}
+if(GH().tk){try{PUB=await readReviews()}catch(e){msg('Could not load published reviews. Check your connection.')}}else msg('Not connected yet. Open the admin page, paste your token and press Enter, then come back.');
+drawP();intake();drawQ()})();
+</script></body></html>
